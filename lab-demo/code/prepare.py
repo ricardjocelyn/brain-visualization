@@ -36,9 +36,9 @@ def masks(out, roi, finc=None, fdec=None):
             if taken is not None: q = q * (taken[iu] == 0)
             m = np.zeros((n, n), int); s = rng.choice(len(q), edges, replace=False, p=q / q.sum())
             m[iu[0][s], iu[1][s]] = 1; return m + m.T
-        # Edge totals and boosted regions loosely follow the paper's text; everything else is random.
-        dec = sim(4824, {"Default":1.6,"Cont":1.3,"pCunPCC":1.6,"PFCm":1.5,"CAU":2,"THA":1.5})
-        inc = sim(3361, {"SalVentAttn":1.7,"SomMot":1.4,"Oper":1.6,"ExStr":1.4,"Default":1.2,"PUT":2.2}, dec)
+        # Edge totals and boosted regions loosely follow the published text, as corrected in 2025; everything else is random.
+        inc = sim(4824, {"Default":1.6,"Cont":1.3,"pCunPCC":1.6,"PFCm":1.5,"CAU":2,"THA":1.5})
+        dec = sim(3361, {"SalVentAttn":1.7,"SomMot":1.4,"Oper":1.6,"ExStr":1.4,"Default":1.2,"PUT":2.2}, inc)
     return inc, dec
 if __name__ == "__main__":
     p = argparse.ArgumentParser(); p.add_argument("work"); p.add_argument("out"); p.add_argument("--inc"); p.add_argument("--dec"); a = p.parse_args()

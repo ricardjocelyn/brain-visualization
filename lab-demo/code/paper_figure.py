@@ -1,5 +1,5 @@
 """paper_figure.py WORKDIR OUTDIR [--max-degree 90] [--border 18]
-Draws brain_figure.png in the style of Figure 1 (A, B, D), Ricard et al. The colour limit defaults to the data, rounded up."""
+Draws brain_figure.png in the style of Figure 1 (A, B, D), Ricard et al. 2024: red = lower, blue = higher connectivity in CUD. The colour limit defaults to the data, rounded up."""
 import argparse, pathlib
 import numpy as np, pandas as pd
 import brainviz as bv
@@ -11,7 +11,7 @@ p.add_argument("--stamp", help="red note at the bottom")
 a = p.parse_args(); A = pathlib.Path(a.work, "atlas"); out = pathlib.Path(a.out)
 NETS = ["Visual","Som/Mot","DorsAttn","VentAttn","Limbic","Control","Default","Med-Temp","Thalamus","Striatum"]
 FULL = ["Visual","Somatomotor","Dorsal Attention","Ventral Attention","Limbic","Frontoparietal","Default","Medial Temporal Lobe","Thalamus","Striatum"]
-bv.use(a.work); bv.BORDER = a.border; CM = {"inc": bv.CM["red"], "dec": bv.CM["blue"]}
+bv.use(a.work); bv.BORDER = a.border; CM = {"dec": bv.CM["red"], "inc": bv.CM["blue"]}  # the published colours: red = lower in CUD, blue = higher
 deg = {d: pd.read_csv(out / f"degree_{d}.csv") for d in CM}
 vmax = a.max_degree or bv.nice(max(t.Degree.max() for t in deg.values()))
 at = bv.atlas("schaefer400"); SUB = [x.rsplit("-", 1)[0] for x in bv.tian()]
@@ -34,13 +34,13 @@ for side, grp in ((-1, pts[:8]), (1, pts[8:])):
     for (x, y, s), ly in zip(sorted(grp, key=lambda q: q[1]), np.linspace(20, 980, 8)):
         ax.annotate(s, (x, y), (-60 if side < 0 else 1230, ly), ha="right" if side < 0 else "left", va="center", size=10, annotation_clip=False, arrowprops=dict(arrowstyle="-", lw=.7, shrinkA=1, shrinkB=0))
 # B, C: degree maps
-for x0, t, title, c in ((.04, "B)", "Higher Connectivity in CUD", "inc"), (.50, "C)", "Lower Connectivity in CUD", "dec")):
+for x0, t, title, c in ((.04, "B)", "Lower Connectivity in CUD", "dec"), (.50, "C)", "Higher Connectivity in CUD", "inc")):
     rgb = CM[c](np.clip(deg[c].Degree / vmax, 0, 1))[:, :3]; txt(x0 - .02, .745, t, size=18); txt(x0 + .215, .745, title, size=18, ha="center")
     for dx, dy, h, v in ((0, .565, "lh", "lat"), (.215, .565, "rh", "lat"), (0, .395, "rh", "med"), (.215, .395, "lh", "med")):
         img([x0 + dx, dy, .212, .165], brain(h, v, rgb[:400], rgb[400:])); txt(x0 + dx + .008, dy + .018, h[0].upper(), size=11, color=".35")
 def bar(box, cm, vert=False):
     ax = f.add_axes(fit(box)); g = np.linspace(0, 1, 256); ax.imshow(g[:, None] if vert else g[None], aspect="auto", cmap=cm, origin="lower"); ax.set_xticks([]); ax.set_yticks([])
-bar([.948, .44, .012, .24], CM["inc"], True); bar([.965, .44, .012, .24], CM["dec"], True)
+bar([.948, .44, .012, .24], CM["dec"], True); bar([.965, .44, .012, .24], CM["inc"], True)
 txt(.9625, .692, f"{vmax:g}", size=13, ha="center"); txt(.9625, .428, "0", size=13, ha="center"); txt(.937, .56, "Total Number of Edges", size=13, rotation=90, ha="center")
 if (out / "SIMULATED").exists(): txt(.5, .383, "SIMULATED DATA: layout demo, not study results", size=12, color="crimson", weight="bold", ha="center")
 if a.stamp and not (out / "SIMULATED").exists(): txt(.5, .383, a.stamp, size=12, color="crimson", weight="bold", ha="center")

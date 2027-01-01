@@ -1,4 +1,4 @@
-"""heatmap.py WORKDIR OUTDIR: network-by-network heatmaps in the style of Figure 1 (C, E), Ricard et al.
+"""heatmap.py WORKDIR OUTDIR: network-by-network heatmaps in the style of Figure 1 (C, E), Ricard et al. 2024.
 Paper layout:    [--inc inc.csv --dec dec.csv] [--max-edges 800] [--max-prop 0.3]   (432x432 binary masks; simulated without them)
 Any parcellation: --matrix conn.csv (--atlas gordon | --table regions.csv) [--limit 0.5] [--title "..."]"""
 import argparse, pathlib
@@ -73,26 +73,26 @@ for name, m in (("inc", inc), ("dec", dec)):
     assert np.triu(c).sum() == m.sum() / 2
     net["raw", name], net["norm", name] = c, c / pairs
     for k in ("raw", "norm"): pd.DataFrame(net[k, name], NETS, NETS).to_csv(out / f"net_{k}_{name}.csv")
-CM = {"inc": bv.CM["red"], "dec": bv.CM["blue"]}
+CM = {"dec": bv.CM["red"], "inc": bv.CM["blue"]}  # the published colours: red = lower in CUD, blue = higher
 emax = {"raw": a.max_edges or bv.nice(max(net["raw", d].max() for d in CM)), "norm": a.max_prop or bv.nice(max(net["norm", d].max() for d in CM))}
 f = plt.figure(figsize=(13, 5)); bv.fonts()
 def txt(x, y, s, **k): f.text(x, y, s, **{"size": 15, "va": "center", **k})
 def bar(box, cm): ax = f.add_axes(box); ax.imshow(np.linspace(0, 1, 256)[None], aspect="auto", cmap=cm); ax.set_xticks([]); ax.set_yticks([])
-# Upper-left triangle = raw counts, lower-right = normalized
-for x0, t, c in ((.115, "Higher Connectivity in CUD", "inc"), (.515, "Lower Connectivity in CUD", "dec")):
-    txt(x0 + .185, .965, t, size=18, ha="center"); ax = f.add_axes([x0, .235, .37, .69]); G = 2.4
+# As in the published figure: upper-left triangle = lower in CUD, lower-right = higher. Left panel counts, right panel proportions.
+for x0, t, k in ((.115, "Total Number of Edges", "raw"), (.515, "Normalized Proportion", "norm")):
+    txt(x0 + .185, .965, t, size=18, ha="center"); ax = f.add_axes([x0, .235, .37, .69]); G = 2.4; left = k == "raw"
     for r in range(10):
         for q in range(10):
-            for k, ok, off in (("raw", q <= r, 0), ("norm", q >= r, G)):
+            for c, ok, off in (("dec", q <= r, 0), ("inc", q >= r, G)):
                 if ok:
                     v = net[k, c][r, q]; ax.add_patch(Rectangle((q + off, r), 1, 1, ec="k", lw=.8, fc="#ECEAEC" if v == 0 else CM[c](min(v / emax[k], 1))))
-        ax.add_patch(Rectangle((-.5, r + .04) if c == "inc" else (10 + G + .12, r + .04), .36, .92, ec="k", lw=.8, fc=NCOL[NETS[r]], clip_on=False))
+        ax.add_patch(Rectangle((-.5, r + .04) if left else (10 + G + .12, r + .04), .36, .92, ec="k", lw=.8, fc=NCOL[NETS[r]], clip_on=False))
         ax.add_patch(Rectangle((r + G + .04, -.5), .92, .36, ec="k", lw=.8, fc=NCOL[NETS[r]], clip_on=False))
-        ax.text(-.7 if c == "inc" else 12.95, r + .5, NETS[r], ha="right" if c == "inc" else "left", va="center", size=14)
-    ax.set_xlim(0, 10 + G); ax.set_ylim(0, 10); ax.axis("off")
-for x0, t, k in ((.2, "Total Number of Edges (upper left)", "raw"), (.6, "Normalized Proportion (lower right)", "norm")):
-    txt(x0 + .1, .145, t, size=12, ha="center"); bar([x0, .095, .2, .027], CM["inc"]); bar([x0, .06, .2, .027], CM["dec"])
-    txt(x0 - .006, .091, "0", size=12, ha="right"); txt(x0 + .206, .091, f"{emax[k]:g}", size=12)
+        ax.text(-.7 if left else 12.95, r + .5, NETS[r], ha="right" if left else "left", va="center", size=14)
+    ax.set_xlim(0, 10 + G); ax.set_ylim(0, 10); ax.axis("off"); b = x0 + .15
+    for y, c, s in ((.13, "dec", "Lower in CUD (upper left)"), (.09, "inc", "Higher in CUD (lower right)")):
+        txt(b - .025, y + .013, s, size=12, ha="right"); bar([b, y, .18, .027], CM[c])
+    txt(b - .005, .111, "0", size=12, ha="right"); txt(b + .186, .111, f"{emax[k]:g}", size=12)
 if (out / "SIMULATED").exists(): txt(.5, .02, "SIMULATED DATA: layout demo, not study results", size=12, color="crimson", weight="bold", ha="center")
 if a.stamp and not (out / "SIMULATED").exists(): txt(.5, .02, a.stamp, size=12, color="crimson", weight="bold", ha="center")
 f.savefig(out / "network_heatmaps.png", dpi=350, facecolor="white"); print("wrote", out / "network_heatmaps.png", "| limits", emax)

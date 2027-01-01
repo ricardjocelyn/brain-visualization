@@ -34,4 +34,4 @@ To remake the time series: `python code/prep.py work out sub-001 sub-002 ...` wr
 
 ## Data
 
-SUDMEX CONN ([ds003346](https://openneuro.org/datasets/ds003346), Angeles-Valdez et al. 2022) and the Midnight Scan Club ([ds000224](https://openneuro.org/datasets/ds000224), Gordon et al. 2017), both CC0 on OpenNeuro. Please cite them, and Ricard et al. 2024, if you use this.
+SUDMEX CONN ([ds003346](https://openneuro.org/datasets/ds003346), Angeles-Valdez et al. 2022) and the Midnight Scan Club ([ds000224](https://openneuro.org/datasets/ds000224), Gordon et al. 2017), both CC0 on OpenNeuro. Please cite them, and [Ricard et al. 2024](https://doi.org/10.1038/s42003-024-06836-9) (with its [2025 correction](https://doi.org/10.1038/s42003-025-07723-7)), if you use this.
