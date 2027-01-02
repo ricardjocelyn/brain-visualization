@@ -8,7 +8,7 @@ p = argparse.ArgumentParser(); p.add_argument("work"); p.add_argument("out"); p.
 p.add_argument("--key", choices=["auto", "dcan", "abcc15", "communities"], default="auto", help="what the numbers mean when the file has no names")
 p.add_argument("--table", help="CSV with value,name and optional color columns; overrides everything else")
 p.add_argument("--colors", choices=["family", "field"], default="family", help="family: same colours as the other skills. field: the file's own or the usual PFM colours")
-p.add_argument("--maps", help="columns to draw from each file, counted from 1"); p.add_argument("--titles"); p.add_argument("--columns", type=int); p.add_argument("--max-communities", type=int, default=20)
+p.add_argument("--maps", help="columns to draw from each file, counted from 1"); p.add_argument("--titles", help="separated by commas, or by | when a title has a comma in it"); p.add_argument("--columns", type=int); p.add_argument("--max-communities", type=int, default=20)
 p.add_argument("--atlas", help="outline these regions instead of the networks"); p.add_argument("--border", type=float, default=26); p.add_argument("--stamp", help="red note at the bottom, for demo data")
 a = p.parse_args(); bv.use(a.work); bv.BORDER = a.border
 # Numbers written by DCAN template matching and by ReproTM (ABCC releases). 4, 6 and 17 are unused.
@@ -45,7 +45,7 @@ for f in a.files:
             keep = sorted(vals, key=lambda v: -size[v])[:a.max_communities]; print(f"{f}: showing the {len(keep)} largest of {len(vals)} communities; the other {len(vals) - len(keep)} ({100 * sum(size[v] for v in vals if v not in keep) / total:.1f}% of cortex) are grey")
             x = {h: np.where(np.isin(q, keep), q, 0) for h, q in x.items()}; nm = {k: v for k, v in nm.items() if k in keep}
         title = pathlib.Path(f.split(",")[0]).name.split(".")[0] + (f", {names[c]}" if len(names) > 1 else ""); maps.append((title, x, nm, size, total))
-titles = [a.titles] if a.titles and len(maps) == 1 else a.titles.split(",") if a.titles else [m[0] for m in maps]
+titles = [a.titles] if a.titles and len(maps) == 1 else a.titles.split("|" if "|" in a.titles else ",") if a.titles else [m[0] for m in maps]
 if len(titles) != len(maps): raise SystemExit(f"--titles needs {len(maps)} titles")
 blank = lambda n: n.lower() in bv.BLANK or n.lower().startswith("unlabel")
 allnames = list(dict.fromkeys(n for m in maps for n, _ in m[2].values())); col = bv.network_colors([n for n in allnames if not blank(n)])

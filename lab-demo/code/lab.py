@@ -37,7 +37,7 @@ def old_cifti(path):
 def cortex_index():
     """Where the 59,412 cortical points of fsLR 32k sit among the 2 x 32,492 points of the two hemispheres, left first."""
     import nibabel as nib, numpy as np, brainviz as bv
-    ax = nib.load(bv.glasser()).header.get_axis(1); return np.concatenate([bm.vertex + (32492 if "RIGHT" in str(s) else 0) for s, _, bm in ax.iter_structures() if "CORTEX" in str(s)])
+    bv.use(WORK); ax = nib.load(bv.glasser()).header.get_axis(1); return np.concatenate([bm.vertex + (32492 if "RIGHT" in str(s) else 0) for s, _, bm in ax.iter_structures() if "CORTEX" in str(s)])
 
 def to_fslr(weights):
     """{lh, rh: fsaverage points x maps} to the 59,412 cortical points of fsLR 32k, taking the nearest point on the sphere."""
