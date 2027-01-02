@@ -89,20 +89,51 @@ def preprocess(bold, t1, tpl, log=print):
     con["white_matter"], con["csf"], con["global_signal"] = percent(tissue["wm"]), percent(tissue["csf"]) if len(tissue["csf"]) else 0., percent(X)
     con["framewise_displacement"] = framewise_displacement(par); say(f"{(size > 0).sum()} of 432 regions extracted")
     qc = dict(mean=mean, atlas=lab, mask=mask, size=size, t1=ants.apply_transforms(tpl["t1.nii.gz"], t1, n["fwdtransforms"]),
-              bold_mni=ants.apply_transforms(tpl["t1.nii.gz"], mean, n["fwdtransforms"] + r["fwdtransforms"][:1]), n_wm=len(tissue["wm"]), n_csf=len(tissue["csf"]))
+              bold_mni=ants.apply_transforms(tpl["t1.nii.gz"], mean, n["fwdtransforms"] + r["fwdtransforms"][:1]), n_wm=len(tissue["wm"]), n_csf=len(tissue["csf"]),
+              moved=moved, to_mni=n["fwdtransforms"] + r["fwdtransforms"][:1])  # kept for soft_parcels
     return ts, con, qc
 
+def difumo(work, n=256, mm=3):
+    """DiFuMo soft atlas (Dadi et al. 2020): (maps as voxels x components, brain mask on a mm grid, table of component names)."""
+    import ants
+    url = f"https://templateflow.s3.amazonaws.com/tpl-MNI152NLin6Asym/tpl-MNI152NLin6Asym_{{}}atlas-DiFuMo_desc-{n}dimensions_probseg"
+    W = pathlib.Path(work, "difumo"); names = pd.read_csv(fetch(url.format("") + ".tsv", W / f"{n}.tsv"), sep="\t"); small = W / f"maps_{n}_{mm}mm.npz"
+    mask = ants.resample_image(ants.image_read(str(fetch(TEMPLATE["mask.nii.gz"], pathlib.Path(work, "mni", "mask.nii.gz")))), (mm,) * 3, interp_type=1)
+    if not small.exists():  # shrink the large 2 mm file once
+        big = nib.load(fetch(url.format("res-02_") + ".nii.gz", W / f"{n}.nii.gz")); inside = mask.numpy() > 0; maps = np.empty((inside.sum(), n), "float32"); d = np.asarray(big.dataobj, "float32")
+        for k in range(n):
+            one = nib.Nifti1Image(d[..., k], big.affine); one.header.set_xyzt_units("mm", "sec")
+            maps[:, k] = ants.resample_image_to_target(ants.from_nibabel_nifti(one), mask, "linear").numpy()[inside]
+        np.savez_compressed(small, maps=maps)
+    return np.load(small)["maps"], mask, names
+
+def soft_parcels(qc, maps, mask, least=.5):
+    """One time series per soft component: (signals as volumes x components, share of each map that the scan covers).
+    The maps overlap, so they are fitted together by least squares instead of averaged one by one: each volume is described as a
+    weighted mix of all the maps, and the weights over time are the signals. Components with less than `least` of their map inside the scan are NaN."""
+    import ants
+    from scipy.ndimage import map_coordinates
+    grid = mask.numpy() > 0; m = qc["mean"]; bold = qc["moved"]
+    warp = lambda a: ants.apply_transforms(mask, m.new_image_like(a.astype("float32")), qc["to_mni"], "linear").numpy()[grid]
+    at = np.array([warp(i) for i in np.indices(m.shape)]); inside = warp(np.ones(m.shape)) > .99   # where each MNI voxel sits in the scan
+    X = np.zeros((bold.shape[-1], grid.sum()), "float32")
+    for t in range(len(X)): X[t, inside] = map_coordinates(bold[..., t], at[:, inside], order=1)
+    level = X.mean(0); seen = level > .25 * np.median(level[inside]); cover = (maps * seen[:, None]).sum(0) / maps.sum(0); keep = cover >= least
+    Y = 100 * X[:, seen] / level[seen].mean(); M = (maps / maps.max(0))[seen][:, keep]   # percent of the brain's average signal; each map peaks at 1
+    out = np.full((len(X), maps.shape[1]), np.nan, "float32"); out[:, keep] = np.linalg.lstsq(M, Y.T, rcond=None)[0].T
+    return out, cover
+
 if __name__ == "__main__":
-    work, out = map(pathlib.Path, sys.argv[1:3]); out.mkdir(parents=True, exist_ok=True); tpl = templates(work)
+    work, out = map(pathlib.Path, sys.argv[1:3]); out.mkdir(parents=True, exist_ok=True); tpl = templates(work); soft = difumo(work)[:2]
     for s in sys.argv[3:]:
         if (out / f"{s}.npz").exists(): continue
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 os.environ["TMPDIR"] = tmp; tempfile.tempdir = tmp
                 f = [fetch(f"{S3}/ds003346/{s}/{k}", pathlib.Path(tmp, k.split("/")[1])) for k in (f"func/{s}_task-rest_bold.nii.gz", f"anat/{s}_T1w.nii.gz")]
-                ts, con, qc = preprocess(*f, tpl, log=lambda m: None)
+                ts, con, qc = preprocess(*f, tpl, log=lambda m: None); sig, cover = soft_parcels(qc, *soft)
                 mid = lambda im, k: np.rot90(im.numpy()[:, :, k])
-                np.savez_compressed(out / f"{s}.npz", ts=ts, con=con.to_numpy("float32"), size=qc["size"], t1=mid(qc["t1"], 40).astype("float32"), bold=mid(qc["bold_mni"], 40).astype("float32"),
+                np.savez_compressed(out / f"{s}.npz", ts=ts, soft=sig, cover=cover, con=con.to_numpy("float32"), size=qc["size"], t1=mid(qc["t1"], 40).astype("float32"), bold=mid(qc["bold_mni"], 40).astype("float32"),
                                     sag=np.rot90(qc["bold_mni"].numpy()[45]).astype("float32"), n=[qc["n_wm"], qc["n_csf"]])
                 print(s, ts.shape, "FD", round(con.framewise_displacement.mean(), 3), "missing", int((qc["size"] == 0).sum()), qc["n_wm"], qc["n_csf"], flush=True)
         except Exception as e: print(s, "FAILED", repr(e)[:300], flush=True)
