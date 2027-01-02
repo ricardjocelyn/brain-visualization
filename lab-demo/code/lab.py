@@ -34,12 +34,28 @@ def old_cifti(path):
     import nibabel as nib, numpy as np
     x = np.squeeze(np.asarray(nib.Nifti2Image.from_filename(str(path)).dataobj)); return x.ravel("F").reshape(x.shape)
 
-def draw(script, *args, show=None, width=1000):
+def cortex_index():
+    """Where the 59,412 cortical points of fsLR 32k sit among the 2 x 32,492 points of the two hemispheres, left first."""
+    import nibabel as nib, numpy as np, brainviz as bv
+    ax = nib.load(bv.glasser()).header.get_axis(1); return np.concatenate([bm.vertex + (32492 if "RIGHT" in str(s) else 0) for s, _, bm in ax.iter_structures() if "CORTEX" in str(s)])
+
+def to_fslr(weights):
+    """{lh, rh: fsaverage points x maps} to the 59,412 cortical points of fsLR 32k, taking the nearest point on the sphere."""
+    import nibabel as nib, numpy as np
+    from scipy.spatial import cKDTree
+    out = []
+    for h in ("lh", "rh"):
+        unit = lambda f: (lambda x: x / np.linalg.norm(x, axis=1, keepdims=True))(nib.load(WORK / "atlas" / f).darrays[0].data)
+        out.append(weights[h][cKDTree(unit(f"{h}.sphere.gii")).query(unit(f"{h}.fslr32k.gii"))[1]])
+    return np.vstack(out)[cortex_index()]
+
+def draw(script, *args, show=None, width=1000, quiet=False):
     """Run one of the figure scripts in code/ and show the picture it writes. Extra arguments go straight to the script."""
     from IPython.display import Image, display
     cmd = [sys.executable, str(CODE / script), str(WORK), *map(str, args)]
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and shutil.which("xvfb-run"): cmd = ["xvfb-run", "-a", *cmd]
-    r = subprocess.run(cmd, capture_output=True, text=True); print(r.stdout.strip())
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode or not quiet: print(r.stdout.strip())
     if r.returncode: raise RuntimeError(f"{script} stopped: {r.stderr.strip()[-1500:]}")
     pic = pathlib.Path(show or args[0]); display(Image(filename=str(_small(pic, width * 2)), width=width))
 

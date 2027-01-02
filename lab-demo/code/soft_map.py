@@ -12,10 +12,11 @@ from brainviz import plt, to_rgb
 p = argparse.ArgumentParser(); p.add_argument("work"); p.add_argument("out"); p.add_argument("--dim", type=int, default=256, choices=[64, 128, 256, 512, 1024])
 p.add_argument("--trio", help="three neighboring regions for panel b, left hemisphere; default 15,178,218 for 256"); p.add_argument("--one", type=int, help="region for panel c; default 15 for 256")
 p.add_argument("--slices", action="store_true"); p.add_argument("--at", default="-6,-58,8", help="x,y,z of the slices in mm"); p.add_argument("--values"); p.add_argument("--label", default="Value"); p.add_argument("--cmap", default="viridis")
-p.add_argument("--level", type=float, default=.25, help="outline each region at this share of its peak"); p.add_argument("--border", type=float, default=18); p.add_argument("--stamp"); a = p.parse_args()
+p.add_argument("--level", type=float, default=.25, help="outline each region at this share of its peak"); p.add_argument("--border", type=float, default=18); p.add_argument("--stamp")
+p.add_argument("--limit", type=float, help="colour limit for --values; default is the data's own"); p.add_argument("--save", help="also save the weights on the fsaverage surface, points x regions, as .npz"); a = p.parse_args()
 if a.dim != 256 and not (a.slices or a.values or a.trio and a.one): p.error("region numbers differ between sizes, so give --trio and --one")
 a.trio, a.one = a.trio or "15,178,218", a.one or 15
-bv.use(a.work); bv.BORDER = a.border; bv.fonts(); V = matplotlib.colormaps[a.cmap]
+bv.use(a.work); bv.BORDER = a.border; bv.fonts(); V = bv.CM.get(a.cmap) or matplotlib.colormaps[a.cmap]
 TF = "https://templateflow.s3.amazonaws.com"; MNI = f"{TF}/tpl-MNI152NLin2009cAsym/tpl-MNI152NLin2009cAsym"
 img = nib.load(bv.get(f"difumo{a.dim}.nii.gz", f"{MNI}_res-02_atlas-DiFuMo_desc-{a.dim}dimensions_probseg.nii.gz")); inv = np.linalg.inv(img.affine); shape = img.shape[:3]
 T = pd.read_csv(bv.get(f"difumo{a.dim}.csv", f"https://raw.githubusercontent.com/Parietal-INRIA/DiFuMo/master/difumo_labels/labels_{a.dim}_dictionary.csv")); T.columns = [c.strip().lower() for c in T.columns]
@@ -94,13 +95,15 @@ def slices():
 
 print(f"DiFuMo {K}: {csf.sum()} fluid and {wm.sum()} white-matter regions are left out of the maps")
 if a.slices: slices(); raise SystemExit
-S = {h: surface_weights(h, H) for h, H, _ in bv.HEMI}; G = {h: x * keep for h, x in S.items()}; both = np.vstack([G[h][~bv.open_wall(h)] for h in G]); cnt = (both > .1).sum(1)
+S = {h: surface_weights(h, H) for h, H, _ in bv.HEMI}; G = {h: x * keep for h, x in S.items()}
+if a.save: np.savez_compressed(a.save, **S, keep=keep)
+both = np.vstack([G[h][~bv.open_wall(h)] for h in G]); cnt = (both > .1).sum(1)
 print(f"cortex with two or more regions above 10% of their peak: {100 * (cnt > 1).mean():.0f}%, with none: {100 * (cnt == 0).mean():.0f}%; two or more above 25%: {100 * ((both > .25).sum(1) > 1).mean():.0f}%")
 def four(c, l=lambda h: ()): return [view(h, v, c[h], l(h)) for h, v in bv.VIEWS]
 every = lambda h: [(G[h][:, k], a.level) for k in np.where(G[h].max(0) > a.level)[0]]
 if a.values:
-    t = pd.read_csv(a.values, sep=None, engine="python"); t.columns = [c.lower() for c in t.columns]; val = np.full(K, np.nan); val[t.region.to_numpy(int) - 1] = t.value; ok = ~np.isnan(val) & keep; m = np.nanmax(np.abs(val[ok])); lo = -m if np.nanmin(val[ok]) < 0 else 0
-    c = {h: blend(G[h][:, ok], V((val[ok] - lo) / (m - lo))[:, :3]) for h in G}; figure([dict(title=f"DiFuMo {K}", ims=four(c, every), bar=(V, f"{lo:.2f}".replace("-", "\u2212") if lo else "0", f"{m:.2f}", a.label))], a.out); raise SystemExit
+    t = pd.read_csv(a.values, sep=None, engine="python"); t.columns = [c.lower() for c in t.columns]; val = np.full(K, np.nan); val[t.region.to_numpy(int) - 1] = t.value; ok = ~np.isnan(val) & keep; m = a.limit or np.nanmax(np.abs(val[ok])); lo = -m if np.nanmin(val[ok]) < 0 else 0
+    c = {h: blend(G[h][:, ok], V(np.clip((val[ok] - lo) / (m - lo), 0, 1))[:, :3]) for h in G}; figure([dict(title=f"DiFuMo {K}", ims=four(c, every), bar=(V, f"{lo:.2f}".replace("-", "\u2212") if lo else "0", f"{m:.2f}", a.label))], a.out); raise SystemExit
 trio = [int(x) - 1 for x in a.trio.split(",")]; one = a.one - 1; print("b:", [(k + 1, name[k]) for k in trio], "| c:", a.one, name[one])
 X = S["lh"][:, trio] / S["lh"][:, trio].max(0); tc = np.array([to_rgb(x) for x in ("#E8344E", "#2E78C7", "#F2B824")])
 side = "med" if (bv.surface("lh")[0].compute_normals(split_vertices=False).point_data["Normals"][:, 0] * X.max(1)).sum() > 0 else "lat"

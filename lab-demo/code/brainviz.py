@@ -116,7 +116,7 @@ def vertex_data(path):
         if f.endswith(".annot"): v, c, n = nib.freesurfer.read_annot(f); res[h] = v[:, None].astype(float); tabs.append({i: (x.decode(), (*c[i, :3] / 255, 1)) for i, x in enumerate(n)})
         elif f.endswith(".gii"):
             g = nib.load(f); res[h] = np.stack([a.data for a in g.darrays], 1).astype(float); names = names or [a.meta.get("Name") or f"Map {i + 1}" for i, a in enumerate(g.darrays)]
-            if g.labeltable.labels: tabs.append({x.key: (x.label, x.rgba) for x in g.labeltable.labels})
+            if g.labeltable.labels and g.darrays[0].intent == 1002: tabs.append({x.key: (x.label, x.rgba) for x in g.labeltable.labels})
         else: res[h] = np.asarray(nib.load(f).dataobj).reshape(-1, 1).astype(float)
     return res, tabs or None, names or ["Map 1"]  # with two files, tabs holds one table per hemisphere
 
