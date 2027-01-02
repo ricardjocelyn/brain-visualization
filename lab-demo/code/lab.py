@@ -46,4 +46,4 @@ def draw(script, *args, show=None, width=1000):
 def _small(pic, width):
     """A lighter copy for the notebook; the full-resolution file stays in figures/."""
     from PIL import Image
-    im = Image.open(pic).convert("RGB"); im.thumbnail((width, 10000)); p = WORK / "preview" / pic.name; p.parent.mkdir(parents=True, exist_ok=True); im.save(p, optimize=True); return p
+    im = Image.open(pic).convert("RGB"); im.thumbnail((width, 10000)); p = (WORK / "preview" / pic.name).with_suffix(".jpg"); p.parent.mkdir(parents=True, exist_ok=True); im.save(p, quality=90, subsampling=0); return p
