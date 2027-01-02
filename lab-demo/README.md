@@ -25,7 +25,7 @@ It teaches the method and does not reproduce the paper's results: preprocessing 
 |---|---|
 | `brain_figures_demo.ipynb` | The notebook, with its output saved |
 | `code/prep.py` | Light preprocessing: raw T1w and BOLD to 432 region time series and 256 DiFuMo component signals |
-| `code/brain_map.py`, `heatmap.py`, `paper_figure.py`, `pfm_map.py` | One script per figure type; options are listed at the top of each |
+| `code/brain_map.py`, `heatmap.py`, `paper_figure.py`, `pfm_map.py`, `soft_map.py` | One script per figure type; options are listed at the top of each |
 | `code/brainviz.py`, `prepare.py`, `lab.py` | Code they share |
 | `data/sudmex_timeseries.npz` | Region time series and nuisance signals made from SUDMEX CONN with `prep.py` |
 | `data/sudmex_difumo256.npz` | DiFuMo 256 component signals for the same people, also from `prep.py` |
